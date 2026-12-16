@@ -57,7 +57,8 @@ def health(request):
             "database_name": result["database_name"]
         })
 
-    except DatabaseError:
+    except DatabaseError as exc:
+        print(f"Database error: {exc}", flush=True)
 
         return error(
             "Database connection failed.",
