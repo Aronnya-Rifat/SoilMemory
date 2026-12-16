@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Private credentials
+.env
+.env.*
+
+# Frontend
+node_modules/
+dist/
+
+# IDE
+.vscode/
+
+# Operating system
+Thumbs.db
+.DS_Store
