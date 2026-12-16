@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-
+import certifi
 from dotenv import load_dotenv
 
 
@@ -125,11 +125,11 @@ if HOSTED:
 
     DATABASES["default"]["OPTIONS"].update({
 
-        "sslmode": "verify-full",
+    "sslmode": "verify-full",
 
-        "sslrootcert": "system"
+    "sslrootcert": certifi.where()
 
-    })
+})
 
     MIDDLEWARE.insert(
         1,
