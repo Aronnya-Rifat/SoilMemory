@@ -146,22 +146,43 @@ def login(request):
 
 
     if user is None:
-
+        print("LOGIN FAILED: Account not found.", flush=True)
         return error("Invalid credentials.", 401)
 
 
-    if not check_password(
-        password,
-        user["password_hash"]
-    ):
+    stored_hash = user["password_hash"]
 
+    algorithm = stored_hash.split("$", 1)[0]
+
+    if algorithm not in (
+        "pbkdf2_sha256",
+        "pbkdf2_sha1",
+        "argon2",
+        "bcrypt_sha256",
+        "scrypt"
+    ):
+        algorithm = "unrecognized"
+
+
+    print(
+        f"LOGIN: User ID={user['user_id']}, "
+        f"Algorithm={algorithm}, "
+        f"Hash length={len(stored_hash)}",
+        flush=True
+    )
+
+
+    if not check_password(password, stored_hash):
+        print("LOGIN FAILED: Password verification failed.", flush=True)
         return error("Invalid credentials.", 401)
 
 
     if user["account_status"] != "active":
-
+        print("LOGIN FAILED: Account inactive.", flush=True)
         return error("Account is inactive.", 403)
 
+
+    print("LOGIN SUCCESSFUL", flush=True)
 
     # Remove any previous session.
     request.session.flush()
