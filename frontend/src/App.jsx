@@ -9,12 +9,15 @@ import {
   Navigate,
   useNavigate
 } from 'react-router-dom'
-
+import CropHistory from './pages/CropHistory'
 import { api } from './api'
-
+import Soil from './pages/Soil'
 import Farms from './pages/Farms'
 import Nutrients from './pages/Nutrients'
 import Rotation from './pages/Rotation'
+import Applications from './pages/Applications'
+import NutrientRemoval from './pages/NutrientRemoval'
+import Scenarios from './pages/Scenarios'
 
 
 function Login({ onLogin }) {
@@ -148,74 +151,312 @@ function Login({ onLogin }) {
 
 
 const featureLinks = [
-
   {
     path: '/farms',
     title: 'Farms & Plots',
     description: 'Register and manage agricultural land.'
   },
-
+  {
+    path: '/soil',
+    title: 'Soil Sampling',
+    description: 'Manage soil samples and laboratory test results.'
+  },
+  {
+    path: '/history',
+    title: 'Crop & Harvest History',
+    description: 'Register crop cycles and track harvested quantities.'
+  },
   {
     path: '/nutrients',
     title: 'Nutrient Inputs',
     description: 'Calculate recorded nitrogen, phosphorus and potassium inputs.'
   },
-
   {
     path: '/rotation',
     title: 'Crop Rotation',
     description: 'Check proposed crop sequences against stored rules.'
-  }
+  },
+  {
+    path: '/applications',
+    title: 'Fertilizer Applications',
+    description: 'Record fertilizer and organic amendment applications.'
+  },
+  {
+    path: '/removal',
+    title: 'Nutrient Removal',
+    description: 'Estimate nutrient removal from recorded crop harvests.'
+  },
+  {
+    path: '/budget',
+    title: 'Nutrient Budget',
+    description: 'Calculate nutrient balances and compare historical crop seasons.'
+  },
+  {
+    path: '/scenarios',
+    title: 'What-if Scenarios',
+    description: 'Evaluate alternative crop rotations and projected nutrient balances.'
+  },
 
 ]
 
 
 function Dashboard({ user, features }) {
 
+  const [stats, setStats] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const role = user.user_role
+
+  useEffect(() => {
+
+    let cancelled = false
+
+    async function loadStatistics() {
+
+      setLoading(true)
+      setError('')
+      setStats([])
+
+      try {
+
+        let result = []
+
+        if (['farmer', 'system_admin'].includes(role)) {
+
+          const [farmData, plotData] = await Promise.all([
+            api('/api/farms/'),
+            api('/api/crop-history/plots/')
+          ])
+
+          const farms = farmData.farms
+          const plots = plotData.plots
+
+          const cycleResponses = await Promise.all(
+            plots.map(plot =>
+              api(`/api/plots/${plot.plot_id}/crop-cycles/`)
+            )
+          )
+
+          const cycles = cycleResponses.flatMap(
+            response => response.cycles
+          )
+
+          result = [
+            {
+              label: 'Registered Farms',
+              value: farms.length
+            },
+            {
+              label: 'Accessible Plots',
+              value: plots.length
+            },
+            {
+              label: 'Active Crop Cycles',
+              value: cycles.filter(
+                cycle => cycle.cycle_status === 'active'
+              ).length
+            },
+            {
+              label: 'Completed Cycles',
+              value: cycles.filter(
+                cycle => cycle.cycle_status === 'completed'
+              ).length
+            }
+          ]
+
+        } else if (role === 'soil_lab_user') {
+
+          const data = await api('/api/soil/plots/')
+
+          const samples = await Promise.all(
+            data.plots.map(plot =>
+              api(`/api/plots/${plot.plot_id}/soil-samples/`)
+            )
+          )
+
+          result = [
+            {
+              label: 'Accessible Plots',
+              value: data.plots.length
+            },
+            {
+              label: 'Visible Soil Samples',
+              value: samples.flatMap(
+                response => response.samples
+              ).length
+            }
+          ]
+
+        }
+
+        if (!cancelled) {
+          setStats(result)
+        }
+
+      } catch (err) {
+
+        if (!cancelled) {
+          setError(err.message)
+        }
+
+      } finally {
+
+        if (!cancelled) {
+          setLoading(false)
+        }
+
+      }
+
+    }
+
+    loadStatistics()
+
+    return () => {
+      cancelled = true
+    }
+
+  }, [user.user_id, role])
+
+
+  const groups = [
+    {
+      title: 'Land and Crop Records',
+      paths: ['/farms', '/soil', '/history']
+    },
+    {
+      title: 'Nutrient Management',
+      paths: [
+        '/applications',
+        '/nutrients',
+        '/removal',
+        '/budget'
+      ]
+    },
+    {
+      title: 'Crop Rotation and Planning',
+      paths: ['/rotation', '/scenarios']
+    }
+  ]
+
+
   return (
 
-    <div>
+    <div className="space-y-8">
 
-      <h1>Welcome, {user.full_name}</h1>
+      <section className="rounded-3xl bg-[#143d2b] p-7 text-white md:p-9">
 
-      <p className="mt-2 mb-8 text-slate-500">
-        Manage your agricultural records.
-      </p>
+        <p className="mb-3 text-sm text-green-200">
+          SoilMemory
+        </p>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <h1 className="text-3xl font-bold text-white">
+          Welcome, {user.full_name}
+        </h1>
 
-        {features.map(feature => (
+        <p className="mt-3 max-w-2xl text-green-100">
+          Review agricultural records, monitor nutrient
+          balances and plan future crop rotations.
+        </p>
 
-          <Link
-            key={feature.path}
-            to={feature.path}
-            className="card transition hover:border-green-700"
-          >
+      </section>
 
-            <h2 className="text-green-900">
-              {feature.title}
+      {loading && (
+        <p className="text-sm text-slate-500">
+          Loading your statistics...
+        </p>
+      )}
+
+      {error && (
+        <div className="error">
+          Unable to load dashboard statistics: {error}
+        </div>
+      )}
+
+      {stats.length > 0 && (
+
+        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+
+          {stats.map(stat => (
+
+            <div
+              key={stat.label}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+
+              <p className="text-sm text-slate-500">
+                {stat.label}
+              </p>
+
+              <p className="mt-3 text-3xl font-bold text-green-900">
+                {stat.value}
+              </p>
+
+            </div>
+
+          ))}
+
+        </section>
+
+      )}
+
+      {groups.map(group => {
+
+        const visibleFeatures = features.filter(
+          feature => group.paths.includes(feature.path)
+        )
+
+        if (!visibleFeatures.length) {
+          return null
+        }
+
+        return (
+
+          <section key={group.title}>
+
+            <h2 className="mb-4 text-xl font-bold text-slate-800">
+              {group.title}
             </h2>
 
-            <p className="my-4 text-sm text-slate-500">
-              {feature.description}
-            </p>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 
-            <span className="text-sm font-semibold text-green-800">
-              Open feature →
-            </span>
+              {visibleFeatures.map(feature => (
 
-          </Link>
+                <Link
+                  key={feature.path}
+                  to={feature.path}
+                  className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-green-700 hover:shadow-md"
+                >
 
-        ))}
+                  <h3 className="text-lg font-bold text-green-900">
+                    {feature.title}
+                  </h3>
 
-      </div>
+                  <p className="mb-5 mt-3 flex-1 text-sm leading-relaxed text-slate-500">
+                    {feature.description}
+                  </p>
+
+                  <span className="text-sm font-semibold text-green-700">
+                    Open feature →
+                  </span>
+
+                </Link>
+
+              ))}
+
+            </div>
+
+          </section>
+
+        )
+
+      })}
 
     </div>
 
   )
 
 }
-
 
 function Application() {
 
@@ -286,12 +527,25 @@ function Application() {
     'system_admin'
   ].includes(user.user_role)
 
+  const canAccessSoil = [
+    'farmer',
+    'soil_lab_user',
+    'system_admin'
+  ].includes(user.user_role)
 
-  const features = featureLinks.filter(feature =>
+  const features = featureLinks.filter(feature => {
 
-    canAccessFarms || feature.path === '/rotation'
+    if (feature.path === '/soil') {
+      return canAccessSoil
+    }
 
-  )
+    if (feature.path === '/rotation') {
+      return true
+    }
+
+    return canAccessFarms
+
+  })
 
 
   return (
@@ -310,8 +564,7 @@ function Application() {
             to="/"
             end
             className={({ isActive }) =>
-              `rounded-lg px-4 py-3 text-sm ${
-                isActive ? 'bg-white/20' : 'hover:bg-white/10'
+              `rounded-lg px-4 py-3 text-sm ${isActive ? 'bg-white/20' : 'hover:bg-white/10'
               }`
             }
           >
@@ -324,8 +577,7 @@ function Application() {
               key={feature.path}
               to={feature.path}
               className={({ isActive }) =>
-                `rounded-lg px-4 py-3 text-sm ${
-                  isActive ? 'bg-white/20' : 'hover:bg-white/10'
+                `rounded-lg px-4 py-3 text-sm ${isActive ? 'bg-white/20' : 'hover:bg-white/10'
                 }`
               }
             >
@@ -403,7 +655,56 @@ function Application() {
               path="*"
               element={<Navigate to="/" replace />}
             />
+            <Route
+              path="/soil"
+              element={
+                canAccessSoil
+                  ? <Soil user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
+            <Route
+              path="/history"
+              element={
+                canAccessFarms
+                  ? <CropHistory user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
+            <Route
+              path="/applications"
+              element={
+                canAccessFarms
+                  ? <Applications user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
+            <Route
+              path="/removal"
+              element={
+                canAccessFarms
+                  ? <NutrientRemoval user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
 
+            <Route
+              path="/budget"
+              element={
+                canAccessFarms
+                  ? <NutrientBudget user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
+
+            <Route
+              path="/scenarios"
+              element={
+                canAccessFarms
+                  ? <Scenarios user={user} />
+                  : <Navigate to="/" replace />
+              }
+            />
           </Routes>
 
         </main>

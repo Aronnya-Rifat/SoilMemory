@@ -110,9 +110,15 @@ def nutrient_inputs(request, cycle_id):
     if cycle is None:
         return error("Crop cycle not found.", 404)
 
+    return JsonResponse({
+        "cycle": cycle,
+        **calculate_inputs(cycle_id)
+    })
+
+
+def calculate_inputs(cycle_id):
 
     # Retrieve fertiliser applications and convert quantities to kg.
-
     applications = fetch_all("""
         WITH application_data AS (
 
@@ -215,10 +221,10 @@ def nutrient_inputs(request, cycle_id):
         for value in totals.values()
     )
 
-    return JsonResponse({
-        "cycle": cycle,
+    return {
         "applications": applications,
         "totals_kg": totals,
         "status": "complete" if complete else "incomplete",
         "note": "Estimated nutrient inputs based on recorded product compositions."
-    })
+    
+    }

@@ -17,3 +17,9 @@ dist/
 # Operating system
 Thumbs.db
 .DS_Store
+
+# Temporary tests and database backups
+security_test.ps1
+*.dump
+*.backup
+*.log

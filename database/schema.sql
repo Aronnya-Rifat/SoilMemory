@@ -565,6 +565,45 @@ CREATE TRIGGER trg_validate_system_admin
 BEFORE INSERT OR UPDATE OR DELETE ON system_admin
 FOR EACH ROW
 EXECUTE FUNCTION validate_user_subtype();
+CREATE OR REPLACE FUNCTION validate_completed_cycle_applications()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
 
+    IF NEW.cycle_status = 'completed'
+       AND NEW.harvest_date IS NOT NULL
+       AND EXISTS (
+           SELECT 1
+           FROM application_record
+           WHERE cycle_id = NEW.cycle_id
+             AND application_date > NEW.harvest_date
+       )
+    THEN
+
+        RAISE EXCEPTION
+            'Input application occurs after final harvest.'
+        USING
+            ERRCODE = '23514',
+            CONSTRAINT = 'ck_completed_cycle_application_dates';
+
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS
+    trg_validate_completed_cycle_applications
+ON crop_cycle;
+
+
+CREATE TRIGGER trg_validate_completed_cycle_applications
+BEFORE UPDATE OF cycle_status, harvest_date
+ON crop_cycle
+FOR EACH ROW
+EXECUTE FUNCTION validate_completed_cycle_applications();
 
 COMMIT;
