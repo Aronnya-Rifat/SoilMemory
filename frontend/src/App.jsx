@@ -17,6 +17,7 @@ import Nutrients from './pages/Nutrients'
 import Rotation from './pages/Rotation'
 import Applications from './pages/Applications'
 import NutrientRemoval from './pages/NutrientRemoval'
+import NutrientBudget from './pages/NutrientBudget'
 import Scenarios from './pages/Scenarios'
 
 
